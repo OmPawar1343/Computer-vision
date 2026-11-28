@@ -1,0 +1,5 @@
+# DeepStream container deps — most come preinstalled in the
+# nvcr.io/nvidia/deepstream image; psycopg is the only addition.
+psycopg[binary]>=3.1
+numpy
+opencv-python-headless

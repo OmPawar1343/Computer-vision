@@ -1,0 +1,27 @@
+# MediaMTX configuration — minimal RTSP -> HLS/WebRTC broker.
+# Docs: https://github.com/bluenviron/mediamtx
+
+logLevel: info
+logDestinations: [stdout]
+
+api: yes
+apiAddress: :9997
+
+rtspAddress: :8554
+rtmp: no
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: "*"
+
+# Any path is accepted as a "camera" — publish with e.g.
+#   ffmpeg ... -f rtsp rtsp://localhost:8554/cam
+# and it becomes available at:
+#   RTSP : rtsp://localhost:8554/cam
+#   HLS  : http://localhost:8888/cam/index.m3u8
+#   WebRTC: http://localhost:8889/cam
+
+paths:
+  all_others:

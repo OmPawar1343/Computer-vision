@@ -1,0 +1,36 @@
+# =====================================================================
+# NvDCF tracker config (high-level)
+# =====================================================================
+
+[tracker]
+tracker-width=960
+tracker-height=544
+gpu-id=0
+ll-lib-file=/opt/nvidia/deepstream/deepstream/lib/libnvds_nvmultiobjecttracker.so
+ll-config-file=config_tracker_NvDCF_ll.txt
+display-tracking-id=1            # draws track ID on the overlay
+
+[feature-params]
+# Use color+HOG features; tune for your scene/lighting.
+enable-batch-process=1
+
+[enable-class-filter]
+enable=0
+
+[operating-mode]
+mode=0                            # 0=nearest KDTREE (accurate), 1=approx
+
+[tracker-params]
+target-all-classes=0
+track-before-detect=0
+track-threshold=0.25
+pre-targets=-1
+pre-proc-obs=50
+detector-scores=0
+max-targets-per-stream=30
+
+[model]
+tops=0                            # use bundled DDE features
+bbox-prob-mode=0
+min-box-area=100
+max-box-area=20000

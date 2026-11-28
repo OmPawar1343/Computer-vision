@@ -1,0 +1,78 @@
+services:
+  # ------------------------------------------------------------------
+  # MediaMTX — RTSP/HLS stream broker.
+  # Publishes the camera feed on rtsp://localhost:8554/cam
+  # and exposes an HLS endpoint at http://localhost:8888/cam
+  # ------------------------------------------------------------------
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    ports:
+      - "8554:8554"   # RTSP
+      - "8888:8888"   # HLS / WebRTC HTTP
+      - "8889:8889"   # WebRTC
+      - "8189:8189/udp" # WebRTC ICE
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # PostgreSQL — persistence for vehicle crossing events.
+  # ------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: vehicle_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vehicle}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vehicle}
+      POSTGRES_DB: ${POSTGRES_DB:-vehicle_analytics}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # Backend API — FastAPI. Serves aggregated stats + recent events
+  # to the React dashboard. Runs on the host (see README) or in the
+  # optional `backend` service below.
+  # ------------------------------------------------------------------
+  backend:
+    image: python:3.11-slim
+    container_name: vehicle_backend
+    working_dir: /app
+    volumes:
+      - ./backend:/app:ro
+    command: >
+      sh -c "pip install -q -r requirements.txt &&
+             uvicorn app:app --host 0.0.0.0 --port 8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vehicle}:${POSTGRES_PASSWORD:-vehicle}@postgres:5432/${POSTGRES_DB:-vehicle_analytics}
+      HLS_URL: http://localhost:8888/cam/index.m3u8
+      RTSP_URL: rtsp://localhost:8554/cam
+      POLL_INTERVAL_MS: 2000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # Frontend — React (Vite, dev server). For production use
+  # `npm run build` and serve `dist/` statically instead.
+  # ------------------------------------------------------------------
+  frontend:
+    image: node:22-alpine
+    container_name: vehicle_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

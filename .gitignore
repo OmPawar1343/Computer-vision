@@ -1,0 +1,26 @@
+# ---- python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- node ----
+node_modules/
+frontend/dist/
+
+# ---- env / secrets ----
+.env
+.env.local
+*.local
+
+# ---- models (large binaries — build/download per README) ----
+deepstream/models/*.engine
+deepstream/models/*.onnx
+deepstream/models/*.etlt
+deepstream/models/*.so
+deepstream/models/classifier_*
+
+# ---- data ----
+*.mp4
+*.log
+pgdata/
