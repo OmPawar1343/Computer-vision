@@ -12,6 +12,7 @@ services:
       - "8888:8888"   # HLS / WebRTC HTTP
       - "8889:8889"   # WebRTC
       - "8189:8189/udp" # WebRTC ICE
+      - "9997:9997"   # control API
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
     restart: unless-stopped
@@ -69,6 +70,9 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    environment:
+      API_TARGET: http://backend:8000
+      HLS_TARGET: http://mediamtx:8888
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
     ports:
       - "5173:5173"
