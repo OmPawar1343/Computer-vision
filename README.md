@@ -237,6 +237,11 @@ npm run dev          # http://localhost:5173
 
 The dashboard polls the FastAPI backend every 2 s and shows:
 
+- **Video source panel** — pick any MP4 from `assets/`, hit *Publish*:
+  the backend streams it through MediaMTX (live player) AND runs the
+  CPU detection pipeline on it, so live car analytics start flowing
+  immediately. Optional counting-line override per video.
+
 - **Stat cards** — total crossings, today, unique vehicles, top color
 - **Live HLS player** — MediaMTX stream with tracking overlay
   (`nvdsosd` draws boxes + track IDs in the pipeline)
