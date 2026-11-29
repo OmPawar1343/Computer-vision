@@ -17,9 +17,11 @@ GET /api/hourly      hourly counts for the last N hours (chart data)
 GET /api/stream      stream URLs for the dashboard player
 """
 
+import json
 import os
 import signal
 import subprocess
+import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -46,13 +48,35 @@ _pipeline_proc: subprocess.Popen | None = None
 _active_video: str | None = None
 
 
+LOG_DIR = Path("/tmp/vehicle_logs")
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
 def _kill(proc):
-    if proc and proc.poll() is None:
-        proc.send_signal(signal.SIGTERM)
+    """Terminate a spawned process AND its children (ffmpeg, python)."""
+    global _publish_proc, _pipeline_proc
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        # start_new_session put the child in its own process group —
+        # kill the whole group so no grandchildren survive.
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
         try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
+            proc.send_signal(signal.SIGTERM)
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, OSError):
             proc.kill()
+
+
+def _log(name):
+    return open(LOG_DIR / name, "ab", buffering=0)
 
 
 def _start_publish(video_path: Path):
@@ -66,7 +90,8 @@ def _start_publish(video_path: Path):
             "-pix_fmt", "yuv420p", "-g", "30", "-b:v", "2M", "-an",
             "-f", "rtsp", "-rtsp_transport", "tcp", RTSP_PUBLISH_URL,
         ],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        stdout=_log("publish.log"), stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
 
@@ -87,7 +112,8 @@ def _start_pipeline(video_path: Path, count_line: str):
          "--source", str(video_path), "--skip", "2",
          "--input-size", "640", "--model", MODEL_PATH],
         cwd=str(PIPELINE_DIR), env=env,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        stdout=_log("pipeline.log"), stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
 
@@ -287,10 +313,25 @@ def unpublish():
     return {"status": "stopped"}
 
 
+def _stream_online() -> bool:
+    """Probe the MediaMTX HLS endpoint — 200 means a publisher is live.
+    (The :9997 control API requires auth, so we check the stream itself.)"""
+    try:
+        with urllib.request.urlopen(
+            "http://mediamtx:8888/cam/index.m3u8", timeout=3
+        ) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 @app.get("/api/publish/status")
 def publish_status():
+    pub = _publish_proc is not None and _publish_proc.poll() is None
+    pipe = _pipeline_proc is not None and _pipeline_proc.poll() is None
     return {
         "active": _active_video,
-        "publisher_running": _publish_proc is not None and _publish_proc.poll() is None,
-        "pipeline_running": _pipeline_proc is not None and _pipeline_proc.poll() is None,
+        "publisher_running": pub,
+        "pipeline_running": pipe,
+        "stream_online": _stream_online() if pub else False,
     }

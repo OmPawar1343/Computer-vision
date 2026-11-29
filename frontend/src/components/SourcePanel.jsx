@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchVideos, publishVideo, unpublish } from "../api.js";
+import {
+  fetchVideos, fetchPublishStatus, publishVideo, unpublish,
+} from "../api.js";
 
 /**
  * Video source selector: pick an MP4 from /videos (mounted assets dir),
  * the backend publishes it to MediaMTX (live player) AND runs the
- * detection pipeline on it (live analytics).
+ * detection pipeline on it (live analytics). Status chips show whether
+ * the publisher, pipeline and stream are actually running.
  */
 export default function SourcePanel({ onChanged }) {
   const [videos, setVideos] = useState([]);
   const [active, setActive] = useState(null);
+  const [status, setStatus] = useState(null);
   const [selected, setSelected] = useState("");
   const [countLine, setCountLine] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,11 +20,12 @@ export default function SourcePanel({ onChanged }) {
 
   const refresh = useCallback(async () => {
     try {
-      const d = await fetchVideos();
-      setVideos(d.videos);
-      setActive(d.active);
-      if (!selected && d.videos.length) {
-        setSelected(d.active || d.videos[0].name);
+      const [v, s] = await Promise.all([fetchVideos(), fetchPublishStatus()]);
+      setVideos(v.videos);
+      setActive(v.active);
+      setStatus(s);
+      if (!selected && v.videos.length) {
+        setSelected(v.active || v.videos[0].name);
       }
     } catch {
       /* backend may be restarting */
@@ -52,6 +57,12 @@ export default function SourcePanel({ onChanged }) {
     refresh();
     onChanged?.();
   };
+
+  const chip = (label, ok) => (
+    <span className={`chip ${ok ? "ok" : "off"}`}>
+      {ok ? "●" : "○"} {label}
+    </span>
+  );
 
   return (
     <div className="panel source-panel">
@@ -85,11 +96,19 @@ export default function SourcePanel({ onChanged }) {
           onChange={(e) => setCountLine(e.target.value)}
         />
       </div>
+      {status && (
+        <div className="source-row chips">
+          {chip("stream", status.stream_online)}
+          {chip("publisher", status.publisher_running)}
+          {chip("pipeline", status.pipeline_running)}
+        </div>
+      )}
       {msg && <div className="muted source-msg">{msg}</div>}
       <div className="muted source-hint">
         Publishing streams the video (live player) and runs vehicle
-        detection + counting on it — analytics appear below automatically.
-        Add MP4s to the <code>assets/</code> folder to extend the list.
+        detection + counting on it — analytics appear below automatically
+        and stay scoped to that video. Add MP4s to the{" "}
+        <code>assets/</code> folder to extend the list.
       </div>
     </div>
   );

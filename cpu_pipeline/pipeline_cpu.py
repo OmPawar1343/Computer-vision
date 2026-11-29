@@ -353,6 +353,15 @@ def main():
         print("[cpu-pipeline] failed to open source")
         raise SystemExit(1)
 
+    # Pace FILE sources to their native fps. cv2 reads an MP4 as fast as
+    # the CPU allows; on EOF we reconnect and recount the whole video in
+    # a tight loop (thousands of phantom crossings). RTSP is already
+    # real-time, so it is left unpaced.
+    is_stream = args.source.startswith(("rtsp://", "rtmp://"))
+    fps = 0.0 if is_stream else (cap.get(cv2.CAP_PROP_FPS) or 25.0)
+    frame_time = 1.0 / fps if fps > 0 else 0.0
+    print(f"[cpu-pipeline] fps={fps:.1f} paced={'no' if is_stream else 'yes'}")
+
     # track-side state for crossing detection
     track_state = {}   # tid -> {"side","xy","last_cross","color","conf"}
     frame_idx = 0
@@ -366,12 +375,17 @@ def main():
                 time.sleep(2)
                 cap.release()
                 cap = cv2.VideoCapture(args.source, cv2.CAP_FFMPEG)
+                # file loops restart from frame 0 — reset tracker state so
+                # IDs are fresh and no stale track can phantom-cross
+                tracker = SimpleTracker()
+                track_state.clear()
                 continue
 
             fh, fw = frame.shape[:2]
             # CPU-friendly frame skipping: detection runs every --skip
             # frames; on skipped frames we reuse the last tracks so the
             # crossing logic still sees motion between processed frames.
+            tick = time.monotonic()
             if frame_idx % args.skip == 0:
                 detections = detector.detect(frame)
                 tracks = tracker.update(detections, (fw, fh))
@@ -443,6 +457,12 @@ def main():
                 print(f"[cpu-pipeline] frame={frame_idx} "
                       f"detections={len(tracks)} "
                       f"tracks={len(tracker.tracks)}")
+
+            # sleep out the remainder of this frame's slot
+            if frame_time:
+                dt = time.monotonic() - tick
+                if dt < frame_time:
+                    time.sleep(frame_time - dt)
 
             frame_idx += 1
     except KeyboardInterrupt:

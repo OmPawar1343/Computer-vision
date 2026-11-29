@@ -320,6 +320,12 @@ uvicorn app:app --reload --port 8000
 | Vehicles not counted | check `VEHICLE_CLASS_IDS` matches your detector's label order; verify `COUNT_LINE` coords; watch `[count]` probe logs |
 | Dashboard empty | `curl localhost:8000/api/health`; ensure pipeline is writing events (`docker logs` / psql check above) |
 | HLS player black | MediaMTX only produces HLS when a stream is published — run `push_video.sh` first |
+| Counts explode into the thousands | the CPU pipeline paces file sources to native FPS so the EOF loop can't recount faster than realtime; if you run it manually without the backend, keep that pacing (it is automatic) |
+| Stop doesn't kill everything | the backend kills the whole process group; check `/api/publish/status` → `publisher_running`/`pipeline_running`/`stream_online` |
+
+**Pipeline/publisher logs** (inside the backend container):
+`docker exec vehicle_backend tail -f /tmp/vehicle_logs/pipeline.log`
+`docker exec vehicle_backend tail -f /tmp/vehicle_logs/publish.log`
 
 ## 8. Known limitations / extension ideas
 

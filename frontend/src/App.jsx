@@ -15,16 +15,20 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
   const [hourly, setHourly] = useState([]);
-  const [source, setSource] = useState(null);   // active video filename
+  const [source, setSource] = useState(null);   // video filename analytics are scoped to
+  const [live, setLive] = useState(false);      // is a video currently published
   const [error, setError] = useState(null);
   const [lastUpdate, setLastUpdate] = useState(null);
 
-  // track which video is published — analytics are scoped to it
+  // track which video is published — analytics are scoped to it.
+  // `source` is STICKY: when the stream stops we keep showing that
+  // video's own numbers instead of jumping to all-sources totals.
   useEffect(() => {
     const poll = async () => {
       try {
         const d = await fetchPublishStatus();
-        setSource(d.active || null);
+        if (d.active) setSource(d.active);
+        setLive(!!d.active);
       } catch { /* backend restarting */ }
     };
     poll();
@@ -55,7 +59,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [refresh]);
 
-  const scopeLabel = source ? ` — ${source}` : " — all sources";
+  const scopeLabel = source
+    ? ` — ${source}${live ? "" : " (stopped)"}`
+    : " — all sources";
 
   return (
     <div className="app">
@@ -86,7 +92,9 @@ export default function App() {
 
       <main className="grid">
         <div className="left">
-          <StreamPlayer />
+          {/* key remounts the player whenever the published video changes
+              so hls.js always loads the fresh stream */}
+          <StreamPlayer key={source ?? "none"} live={live} source={source} />
           <HourlyChart series={hourly} />
         </div>
         <div className="right">

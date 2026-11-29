@@ -7,29 +7,25 @@ import { fetchStreamInfo } from "../api.js";
  * The Vite proxy exposes MediaMTX under /hls and /cam (the latter covers
  * MediaMTX's cookieCheck redirect). Falls back to the direct URL on
  * browsers with native HLS (Safari).
+ *
+ * Props:
+ *   live   — a video is currently published (from /api/publish/status)
+ *   source — filename of the published video (shown on the overlay)
+ * The parent remounts this component (key=source) whenever the video
+ * changes, so the HLS source is always fresh.
  */
-export default function StreamPlayer() {
+export default function StreamPlayer({ live, source }) {
   const videoRef = useRef(null);
   const [status, setStatus] = useState("connecting…");
-  const [source, setSource] = useState(null);
-
-  // show which video is currently published
-  useEffect(() => {
-    const poll = async () => {
-      try {
-        const r = await fetch("/api/publish/status");
-        const d = await r.json();
-        setSource(d.active);
-      } catch { /* ignore */ }
-    };
-    poll();
-    const t = setInterval(poll, 5000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     let hls = null;
     let cancelled = false;
+
+    if (!live) {
+      setStatus("offline — publish a video above");
+      return;
+    }
 
     (async () => {
       try {
@@ -63,7 +59,7 @@ export default function StreamPlayer() {
       cancelled = true;
       hls?.destroy();
     };
-  }, []);
+  }, [live]);
 
   return (
     <div className="player">
