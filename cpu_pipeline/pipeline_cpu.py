@@ -252,7 +252,18 @@ def classify_color(frame, bbox):
     x2, y2 = min(W, x + w), min(H, y + h)
     if x2 - x1 < 8 or y2 - y1 < 8:
         return None, 0.0
-    crop = frame[y1:y2, x1:x2]
+    crop = frame[y1:y2, x1:x2].astype(np.float32)
+
+    # Gray-world white balance: dim/colored footage (dusk, sodium
+    # lights, cheap sensors) casts EVERY object the same hue — without
+    # correction all cars read as the cast color (e.g. all "blue").
+    # Estimate the scene illuminant from a downscaled frame and scale
+    # each channel so its mean matches the gray average.
+    small = cv2.resize(frame, (160, 90)).astype(np.float32)
+    mean = small.reshape(-1, 3).mean(axis=0)          # B,G,R
+    gains = mean.mean() / np.maximum(mean, 1.0)       # B,G,R order
+    crop *= gains                                     # crop is BGR too
+    crop = np.clip(crop, 0, 255).astype(np.uint8)
 
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
     v = hsv[:, :, 2]

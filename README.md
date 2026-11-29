@@ -201,6 +201,7 @@ containing vehicles / sampled):
 | Video | Vehicle frames | Auto COUNT_LINE (dashboard default) |
 |---|---|---|
 | `traffic-flow.mp4` | ~78% — dense traffic, cars+buses+trucks, both directions | `0.5,0,0.5,1` |
+| `intersection-montreal.mp4` | ~36% — real intersection, day footage, colorful cars, N+S+E+W | `0,0.55,1,0.55` |
 | `traffic-park.mp4` | ~40% — sparse, right side of frame (x≈0.61–0.95) | `0.90,0,0.90,1` |
 | `person-bicycle-car.mp4` | ~10% — vehicles enter from left edge only | `0.15,0,0.15,1` |
 

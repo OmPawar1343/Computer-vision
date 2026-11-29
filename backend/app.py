@@ -52,6 +52,9 @@ DEFAULT_COUNT_LINES = {
     "traffic-flow.mp4": "0.50,0,0.50,1",   # two-way traffic, center lane
     "traffic-park.mp4": "0.90,0,0.90,1",   # cars stay right-of-center
     "person-bicycle-car.mp4": "0.15,0,0.15,1",  # vehicles enter from left edge
+    # real intersection, day footage — horizontal line catches the busier
+    # north-south axis (15 vs 7 crossings measured)
+    "intersection-montreal.mp4": "0,0.55,1,0.55",
 }
 
 _publish_proc: subprocess.Popen | None = None
