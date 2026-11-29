@@ -80,6 +80,7 @@ def _start_pipeline(video_path: Path, count_line: str):
         "COUNT_LINE": count_line or os.getenv("COUNT_LINE", "0.5,0,0.5,1"),
         "CROSS_DEBOUNCE_FRAMES": os.getenv("CROSS_DEBOUNCE_FRAMES", "120"),
         "VEHICLE_CLASSES": os.getenv("VEHICLE_CLASSES", "2,3,5,7"),
+        "SOURCE_NAME": video_path.name,
     })
     _pipeline_proc = subprocess.Popen(
         ["python", "-u", "pipeline_cpu.py",
@@ -119,34 +120,46 @@ def health():
     return {"status": "ok", "total_events": total}
 
 
+def _where_source(cur, source: str | None):
+    """Append a source filter clause; returns params tuple."""
+    if source:
+        return " WHERE source = %s", (source,)
+    return "", ()
+
+
 @app.get("/api/stats")
-def stats():
-    """Headline metrics: totals, per-color and per-direction breakdowns."""
+def stats(source: str | None = Query(None)):
+    """Headline metrics: totals, per-color and per-direction breakdowns.
+    Pass ?source=<video> to scope analytics to one published video."""
+    clause, params = _where_source(None, source)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT
                 COUNT(*)                                              AS total,
                 COUNT(*) FILTER (WHERE crossed_at >= date_trunc('day', now())) AS today,
                 COUNT(DISTINCT vehicle_id)                            AS unique_vehicles
-            FROM crossing_events
-            """
+            FROM crossing_events{clause}
+            """,
+            params,
         )
         total, today, unique = cur.fetchone()
 
         cur.execute(
-            """
+            f"""
             SELECT COALESCE(color, 'unknown') AS color, COUNT(*) AS n
-            FROM crossing_events GROUP BY 1 ORDER BY n DESC
-            """
+            FROM crossing_events{clause} GROUP BY 1 ORDER BY n DESC
+            """,
+            params,
         )
         by_color = [{"color": c, "count": n} for c, n in cur.fetchall()]
 
         cur.execute(
-            """
+            f"""
             SELECT direction, COUNT(*) AS n
-            FROM crossing_events GROUP BY 1 ORDER BY n DESC
-            """
+            FROM crossing_events{clause} GROUP BY 1 ORDER BY n DESC
+            """,
+            params,
         )
         by_direction = [{"direction": d, "count": n} for d, n in cur.fetchall()]
 
@@ -160,18 +173,20 @@ def stats():
 
 
 @app.get("/api/events")
-def events(limit: int = Query(50, le=500)):
+def events(limit: int = Query(50, le=500), source: str | None = Query(None)):
     """Most recent crossing events, newest first."""
+    clause, params = _where_source(None, source)
+    params = params + (limit,)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT e.id, e.vehicle_id, e.color, e.direction,
                    e.confidence, e.crossed_at
-            FROM crossing_events e
+            FROM crossing_events e{clause}
             ORDER BY e.crossed_at DESC
             LIMIT %s
             """,
-            (limit,),
+            params,
         )
         cols = [d.name for d in cur.description]
         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -184,20 +199,26 @@ def events(limit: int = Query(50, le=500)):
 
 
 @app.get("/api/hourly")
-def hourly(hours: int = Query(24, le=24 * 30)):
+def hourly(hours: int = Query(24, le=24 * 30),
+           source: str | None = Query(None)):
     """Hourly throughput per color — feeds the dashboard chart."""
+    wh = ["crossed_at >= now() - (%s || ' hours')::interval"]
+    params: list = [hours]
+    if source:
+        wh.append("source = %s")
+        params.append(source)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT date_trunc('hour', crossed_at) AS hour,
                    COALESCE(color, 'unknown')     AS color,
                    COUNT(*)                       AS count
             FROM crossing_events
-            WHERE crossed_at >= now() - (%s || ' hours')::interval
+            WHERE {' AND '.join(wh)}
             GROUP BY 1, 2
             ORDER BY 1
             """,
-            (hours,),
+            tuple(params),
         )
         rows = [
             {"hour": h.isoformat(), "color": c, "count": n}

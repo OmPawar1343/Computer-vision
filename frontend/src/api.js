@@ -1,19 +1,22 @@
 // Thin API client — all calls go through the Vite proxy (/api -> :8000).
+// `source` scopes analytics to one published video (its filename).
 
-export async function fetchStats() {
-  const r = await fetch("/api/stats");
+const q = (source) => (source ? `?source=${encodeURIComponent(source)}` : "");
+
+export async function fetchStats(source) {
+  const r = await fetch(`/api/stats${q(source)}`);
   if (!r.ok) throw new Error(`stats ${r.status}`);
   return r.json();
 }
 
-export async function fetchEvents(limit = 50) {
-  const r = await fetch(`/api/events?limit=${limit}`);
+export async function fetchEvents(limit = 50, source) {
+  const r = await fetch(`/api/events?limit=${limit}${source ? `&source=${encodeURIComponent(source)}` : ""}`);
   if (!r.ok) throw new Error(`events ${r.status}`);
   return r.json();
 }
 
-export async function fetchHourly(hours = 24) {
-  const r = await fetch(`/api/hourly?hours=${hours}`);
+export async function fetchHourly(hours = 24, source) {
+  const r = await fetch(`/api/hourly?hours=${hours}${source ? `&source=${encodeURIComponent(source)}` : ""}`);
   if (!r.ok) throw new Error(`hourly ${r.status}`);
   return r.json();
 }
@@ -27,6 +30,12 @@ export async function fetchStreamInfo() {
 export async function fetchVideos() {
   const r = await fetch("/api/videos");
   if (!r.ok) throw new Error(`videos ${r.status}`);
+  return r.json();
+}
+
+export async function fetchPublishStatus() {
+  const r = await fetch("/api/publish/status");
+  if (!r.ok) throw new Error(`status ${r.status}`);
   return r.json();
 }
 

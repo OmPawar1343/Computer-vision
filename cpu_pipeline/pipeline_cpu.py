@@ -57,6 +57,7 @@ VEHICLE_NAMES = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.35"))
 NMS_IOU = float(os.getenv("NMS_IOU", "0.45"))
 CROSS_DEBOUNCE = int(os.getenv("CROSS_DEBOUNCE_FRAMES", "15"))
+SOURCE_NAME = os.getenv("SOURCE_NAME", "")
 
 
 def parse_line(s):
@@ -254,15 +255,14 @@ def classify_color(frame, bbox):
     crop = frame[y1:y2, x1:x2]
 
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-    # ignore very dark pixels (tires/shadow) and specular highlights
-    mask = (hsv[:, :, 2] > 40) & (hsv[:, :, 2] < 245)
+    v = hsv[:, :, 2]
+    s = hsv[:, :, 1]
+    # ignore dark pixels (tires/shadow) and blown-out highlights
+    mask = (v > 40) & (v < 245)
     if mask.sum() < 20:
         return "black", 0.5
-    h = hsv[:, :, 0][mask]
-    s = hsv[:, :, 1][mask]
-    v = hsv[:, :, 2][mask]
-
-    mean_s, mean_v = float(s.mean()), float(v.mean())
+    mean_s = float(s[mask].mean())
+    mean_v = float(v[mask].mean())
     if mean_s < 40:                       # neutral
         if mean_v < 70:
             return "black", 0.6
@@ -270,13 +270,18 @@ def classify_color(frame, bbox):
             return "white", 0.6
         return "silver", 0.6
 
-    # OpenCV hue is 0-179; *2 -> degrees 0-358 (0=red, 60=yellow,
-    # 120=green, 240=blue). Circular mean over saturated pixels.
-    rad = h.astype(np.float32) * (2.0 * np.pi / 180.0)
-    mean_deg = float(np.degrees(np.arctan2(np.sin(rad).mean(),
-                                           np.cos(rad).mean())) % 360)
-    # saturation-weighted confidence
-    conf = float(np.clip(mean_s / 180.0, 0.3, 0.95))
+    # Dominant hue: histogram peak over SATURATED pixels only (grayscale
+    # body panels / windows can't drag the estimate). OpenCV hue 0-179
+    # -> degrees = h*2. 36 bins of 10 degrees, lightly smoothed.
+    colored = mask & (s > 60)
+    if colored.sum() < 20:
+        return "silver", 0.5
+    h_deg = (hsv[:, :, 0][colored].astype(np.int32) * 2)
+    hist = np.bincount(np.clip(h_deg // 10, 0, 35), minlength=36).astype(float)
+    hist = np.convolve(hist, [0.25, 0.5, 0.25], mode="same")
+    peak = int(hist.argmax())
+    mean_deg = (peak * 10 + 5) % 360
+    conf = float(np.clip(hist[peak] / hist.sum() * 3, 0.3, 0.95))
 
     if mean_deg < 12 or mean_deg >= 348:
         return "red", conf
@@ -407,6 +412,7 @@ def main():
                         "direction": direction_for(
                             COUNT_LINE, st["xy"], (cx, cy)),
                         "confidence": tr["conf"],
+                        "source": SOURCE_NAME,
                         "crossed_at": datetime.now(timezone.utc),
                     }
                     try:

@@ -143,14 +143,15 @@ class DbWriter(threading.Thread):
                     cur.execute(
                         """
                         INSERT INTO crossing_events
-                            (vehicle_id, color, direction, confidence, crossed_at)
-                        VALUES (%s, %s, %s, %s, %s)
+                            (vehicle_id, color, direction, confidence, source, crossed_at)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         """,
                         (
                             event["track_id"],
                             event.get("color"),
                             event["direction"],
                             event.get("confidence"),
+                            event.get("source"),
                             event["crossed_at"],
                         ),
                     )
@@ -294,6 +295,7 @@ class AnalyticsProbe:
                         "color": color or prev["color"],
                         "direction": direction,
                         "confidence": color_conf or prev["conf"],
+                        "source": os.getenv("SOURCE_NAME", ""),
                         "crossed_at": datetime.now(timezone.utc),
                     }
                     try:

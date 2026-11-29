@@ -207,8 +207,15 @@ Schema is auto-loaded by the postgres container (`db/schema.sql`):
 
 - `vehicles` — one row per tracker ID (upserted on each sighting)
 - `crossing_events` — every line crossing: `vehicle_id, color,
-  direction, confidence, crossed_at`
+  direction, confidence, source, crossed_at`
+  - `source` = the video filename / stream name that produced the event,
+    so analytics are **scoped per published video** — switching the
+    dashboard's video selector shows fresh numbers for that source.
 - `hourly_counts` — convenience view for analytics
+
+All API endpoints accept `?source=<filename>` to filter; the dashboard
+does this automatically for the currently published video (header shows
+`Vehicle Analytics — <filename>`).
 
 The probe's `DbWriter` is a daemon thread consuming a bounded queue —
 GStreamer frames never block on the DB. Writes are batched per event as
@@ -240,7 +247,9 @@ The dashboard polls the FastAPI backend every 2 s and shows:
 - **Video source panel** — pick any MP4 from `assets/`, hit *Publish*:
   the backend streams it through MediaMTX (live player) AND runs the
   CPU detection pipeline on it, so live car analytics start flowing
-  immediately. Optional counting-line override per video.
+  immediately. Optional counting-line override per video. Analytics are
+  scoped to the active source — publishing a different video resets the
+  dashboard numbers to that video's own counts.
 
 - **Stat cards** — total crossings, today, unique vehicles, top color
 - **Live HLS player** — MediaMTX stream with tracking overlay

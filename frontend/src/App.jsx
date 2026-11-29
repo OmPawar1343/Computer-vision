@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchStats, fetchEvents, fetchHourly } from "./api.js";
+import {
+  fetchStats, fetchEvents, fetchHourly, fetchPublishStatus,
+} from "./api.js";
 import StatCard from "./components/StatCard.jsx";
 import Breakdown from "./components/Breakdown.jsx";
 import EventsTable from "./components/EventsTable.jsx";
@@ -13,15 +15,29 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
   const [hourly, setHourly] = useState([]);
+  const [source, setSource] = useState(null);   // active video filename
   const [error, setError] = useState(null);
   const [lastUpdate, setLastUpdate] = useState(null);
+
+  // track which video is published — analytics are scoped to it
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const d = await fetchPublishStatus();
+        setSource(d.active || null);
+      } catch { /* backend restarting */ }
+    };
+    poll();
+    const t = setInterval(poll, 4000);
+    return () => clearInterval(t);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
       const [s, e, h] = await Promise.all([
-        fetchStats(),
-        fetchEvents(50),
-        fetchHourly(24),
+        fetchStats(source),
+        fetchEvents(50, source),
+        fetchHourly(24, source),
       ]);
       setStats(s);
       setEvents(e.events);
@@ -31,7 +47,7 @@ export default function App() {
     } catch (err) {
       setError(err.message);
     }
-  }, []);
+  }, [source]);
 
   useEffect(() => {
     refresh();
@@ -39,10 +55,12 @@ export default function App() {
     return () => clearInterval(t);
   }, [refresh]);
 
+  const scopeLabel = source ? ` — ${source}` : " — all sources";
+
   return (
     <div className="app">
       <header>
-        <h1>Vehicle Analytics</h1>
+        <h1>Vehicle Analytics{scopeLabel}</h1>
         <div className="header-meta">
           {error && <span className="error">API: {error}</span>}
           {lastUpdate && (
@@ -52,6 +70,8 @@ export default function App() {
           )}
         </div>
       </header>
+
+      <SourcePanel onChanged={refresh} />
 
       <section className="stats-row">
         <StatCard label="Total crossings" value={stats?.total} />
@@ -66,7 +86,6 @@ export default function App() {
 
       <main className="grid">
         <div className="left">
-          <SourcePanel onChanged={refresh} />
           <StreamPlayer />
           <HourlyChart series={hourly} />
         </div>

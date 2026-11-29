@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS crossing_events (
     color       VARCHAR(32),
     direction   VARCHAR(16) NOT NULL,             -- 'north' | 'south' | 'east' | 'west'
     confidence  REAL,
+    source      VARCHAR(128),                     -- video file / stream name
     crossed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS crossing_events (
 CREATE INDEX IF NOT EXISTS idx_events_time    ON crossing_events (crossed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_events_color   ON crossing_events (color);
 CREATE INDEX IF NOT EXISTS idx_events_vehicle ON crossing_events (vehicle_id);
+CREATE INDEX IF NOT EXISTS idx_events_source  ON crossing_events (source);
 
 -- Convenience view: hourly throughput per color
 CREATE OR REPLACE VIEW hourly_counts AS

@@ -31,8 +31,8 @@ DO UPDATE SET color = EXCLUDED.color, last_seen = now()
 
 INSERT_EVENT = """
 INSERT INTO crossing_events
-    (vehicle_id, color, direction, confidence, crossed_at)
-VALUES (%s, %s, %s, %s, %s)
+    (vehicle_id, color, direction, confidence, source, crossed_at)
+VALUES (%s, %s, %s, %s, %s, %s)
 """
 
 
@@ -77,6 +77,7 @@ class DbWriter(threading.Thread):
                         event.get("color"),
                         event["direction"],
                         event.get("confidence"),
+                        event.get("source"),
                         event.get("crossed_at")
                         or datetime.now(timezone.utc),
                     ))
