@@ -282,18 +282,31 @@ def classify_color(frame, bbox):
     peak = int(hist.argmax())
     mean_deg = (peak * 10 + 5) % 360
     conf = float(np.clip(hist[peak] / hist.sum() * 3, 0.3, 0.95))
+    return _nearest_color(mean_deg), conf
 
-    if mean_deg < 12 or mean_deg >= 348:
-        return "red", conf
-    if mean_deg < 40:
-        return "brown", conf          # orange
-    if mean_deg < 75:
-        return "yellow", conf
-    if mean_deg < 165:
-        return "green", conf
-    if mean_deg < 255:
-        return "blue", conf
-    return "purple", conf              # magenta/purple
+
+# Prototype hues (degrees) — each color name owns an equal ~60° sector of
+# the hue circle, so no color has an unfairly wide "catch basin" (the old
+# fixed ranges gave blue/green/purple ~3x the territory of warm colors,
+# which made almost every dark car classify as blue).
+_COLOR_PROTOS = [
+    (0,   "red"),
+    (30,  "brown"),     # orange
+    (60,  "yellow"),
+    (140, "green"),
+    (215, "blue"),
+    (290, "purple"),
+]
+
+
+def _nearest_color(deg):
+    """Map a hue in degrees to the nearest prototype color (circular)."""
+    best, best_d = _COLOR_PROTOS[0][1], 360.0
+    for proto_deg, name in _COLOR_PROTOS:
+        d = abs((deg - proto_deg + 180) % 360 - 180)
+        if d < best_d:
+            best, best_d = name, d
+    return best
 
 
 # ----------------------------------------------------------------------

@@ -52,8 +52,6 @@ DEFAULT_COUNT_LINES = {
     "traffic-flow.mp4": "0.50,0,0.50,1",   # two-way traffic, center lane
     "traffic-park.mp4": "0.90,0,0.90,1",   # cars stay right-of-center
     "person-bicycle-car.mp4": "0.15,0,0.15,1",  # vehicles enter from left edge
-    "car-detection.mp4": "0.50,0,0.50,1",
-    "sample_traffic.mp4": "0.50,0,0.50,1", # synthetic — stream test only
 }
 
 _publish_proc: subprocess.Popen | None = None
