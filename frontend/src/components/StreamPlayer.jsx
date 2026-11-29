@@ -4,13 +4,28 @@ import { fetchStreamInfo } from "../api.js";
 
 /**
  * Live HLS player backed by MediaMTX.
- * MediaMTX serves the camera at http://localhost:8888/<path>/index.m3u8.
- * We rewrite the host to the Vite proxy (/hls -> :8888) so it works
- * through the dev server; in production point directly at MediaMTX.
+ * The Vite proxy exposes MediaMTX under /hls and /cam (the latter covers
+ * MediaMTX's cookieCheck redirect). Falls back to the direct URL on
+ * browsers with native HLS (Safari).
  */
 export default function StreamPlayer() {
   const videoRef = useRef(null);
   const [status, setStatus] = useState("connecting…");
+  const [source, setSource] = useState(null);
+
+  // show which video is currently published
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const r = await fetch("/api/publish/status");
+        const d = await r.json();
+        setSource(d.active);
+      } catch { /* ignore */ }
+    };
+    poll();
+    const t = setInterval(poll, 5000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let hls = null;
@@ -21,21 +36,19 @@ export default function StreamPlayer() {
         const info = await fetchStreamInfo();
         if (cancelled || !videoRef.current) return;
 
-        // Convert absolute HLS URL to the dev-server proxy path.
         const src = info.hls.replace(/^https?:\/\/[^/]+/, "/hls");
 
         if (Hls.isSupported()) {
           hls = new Hls({ liveSyncDurationCount: 3 });
           hls.loadSource(src);
           hls.attachMedia(videoRef.current);
-          hls.on(Hls.Events.MANIFEST_PARSED, () =>
-            setStatus("live")
-          );
+          hls.on(Hls.Events.MANIFEST_PARSED, () => setStatus("live"));
           hls.on(Hls.Events.ERROR, (_e, data) => {
-            if (data.fatal) setStatus("stream offline — is MediaMTX running?");
+            if (data.fatal) setStatus("stream offline — publish a video above");
           });
-        } else if (videoRef.current.canPlayType("application/vnd.apple.mpegurl")) {
-          // Safari native HLS
+        } else if (
+          videoRef.current.canPlayType("application/vnd.apple.mpegurl")
+        ) {
           videoRef.current.src = info.hls;
           setStatus("live");
         } else {
@@ -54,10 +67,13 @@ export default function StreamPlayer() {
 
   return (
     <div className="player">
-      <video ref={videoRef} autoPlay muted playsInline controls={false} />
-      <span className={`player-badge ${status === "live" ? "live" : ""}`}>
-        {status}
-      </span>
+      <video ref={videoRef} autoPlay muted playsInline />
+      <div className="player-overlay">
+        <span className={`player-badge ${status === "live" ? "live" : ""}`}>
+          ● {status}
+        </span>
+        {source && <span className="player-source">{source}</span>}
+      </div>
     </div>
   );
 }

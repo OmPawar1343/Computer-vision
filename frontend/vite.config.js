@@ -13,11 +13,18 @@ export default defineConfig({
         target: process.env.API_TARGET || "http://localhost:8000",
         changeOrigin: true,
       },
-      // HLS segments/playlist come straight from MediaMTX
+      // HLS segments/playlist come straight from MediaMTX.
+      // MediaMTX answers /hls/cam/index.m3u8 with a 302 to
+      // /cam/index.m3u8?cookieCheck=1 — the "/cam" rule below makes sure
+      // that redirect target is also proxied correctly.
       "/hls": {
         target: process.env.HLS_TARGET || "http://localhost:8888",
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/hls/, ""),
+      },
+      "/cam": {
+        target: process.env.HLS_TARGET || "http://localhost:8888",
+        changeOrigin: true,
       },
     },
   },

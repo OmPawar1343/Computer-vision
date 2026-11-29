@@ -57,12 +57,21 @@ header h1 { font-size: 24px; margin: 0; }
 /* ---- live player ---- */
 .player { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .player video { width: 100%; display: block; aspect-ratio: 16/9; }
+.player-overlay {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 10px; pointer-events: none;
+}
 .player-badge {
-  position: absolute; top: 10px; left: 10px;
   background: rgba(0,0,0,.6); color: var(--muted);
   padding: 4px 10px; border-radius: 20px; font-size: 12px;
 }
 .player-badge.live { color: var(--green); }
+.player-source {
+  background: rgba(0,0,0,.6); color: var(--text);
+  padding: 4px 10px; border-radius: 20px; font-size: 12px;
+  max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* ---- source panel ---- */
 .source-row { display: flex; gap: 8px; margin: 8px 0; }
