@@ -48,11 +48,11 @@ DATABASE_URL = os.getenv(
 )
 
 # COCO class ids that are vehicles (YOLOv8 is COCO-pretrained):
-#   2=car 3=motorcycle 5=bus 7=truck
+#   1=bicycle 2=car 3=motorcycle 5=bus 7=truck
 VEHICLE_CLASSES = {
-    int(c) for c in os.getenv("VEHICLE_CLASSES", "2,3,5,7").split(",")
+    int(c) for c in os.getenv("VEHICLE_CLASSES", "1,2,3,5,7").split(",")
 }
-VEHICLE_NAMES = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
+VEHICLE_NAMES = {1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 
 CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.35"))
 NMS_IOU = float(os.getenv("NMS_IOU", "0.45"))

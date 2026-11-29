@@ -198,13 +198,19 @@ python scripts/generate_sample_video.py --out assets/sample_traffic.mp4
 **Which test video for the demo?** Measured detection rates (frames
 containing vehicles / sampled):
 
-| Video | Vehicle frames | Recommended COUNT_LINE |
+| Video | Vehicle frames | Auto COUNT_LINE (dashboard default) |
 |---|---|---|
-| `traffic-flow.mp4` | ~78% — dense traffic, cars+buses+trucks | `0.5,0,0.5,1` |
-| `traffic-park.mp4` | ~40% — sparse, right side of frame | `0.92,0,0.92,1` |
-| `person-bicycle-car.mp4` | ~10% — cars only briefly | `0.5,0,0.5,1` |
-| `car-detection.mp4` | ~2% — avoid | — |
-| `sample_traffic.mp4` | 0% (synthetic shapes aren't real cars) — stream test only | — |
+| `traffic-flow.mp4` | ~78% — dense traffic, cars+buses+trucks, both directions | `0.5,0,0.5,1` |
+| `traffic-park.mp4` | ~40% — sparse, right side of frame (x≈0.61–0.95) | `0.90,0,0.90,1` |
+| `person-bicycle-car.mp4` | ~10% — vehicles enter from left edge only | `0.15,0,0.15,1` |
+| `car-detection.mp4` | ~2% — almost no detectable vehicles, avoid | `0.5,0,0.5,1` |
+| `sample_traffic.mp4` | 0% (synthetic shapes aren't real cars) — stream test only | `0.5,0,0.5,1` |
+
+> The backend ships these per-video defaults (`DEFAULT_COUNT_LINES` in
+> `backend/app.py`) so every dropdown choice counts correctly out of the
+> box; the count-line field in the dashboard still overrides them.
+> **Each Publish starts a fresh analytics session** — re-publishing a
+> video resets its totals to zero instead of accumulating old events.
 
 > RTSP note: OpenCV's RTSP client is fragile with MediaMTX (frame
 > discards under CPU load). For the CPU demo, feed the MP4 file directly

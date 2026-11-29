@@ -23,6 +23,7 @@ import signal
 import subprocess
 import urllib.request
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -43,9 +44,25 @@ PIPELINE_DIR = Path(os.getenv("PIPELINE_DIR", "/cpu_pipeline"))
 RTSP_PUBLISH_URL = os.getenv("RTSP_PUBLISH_URL", "rtsp://mediamtx:8554/cam")
 MODEL_PATH = os.getenv("MODEL_PATH", "/cpu_pipeline/models/yolov8n.onnx")
 
+# Per-video counting-line defaults (normalized x1,y1,x2,y2). Measured by
+# scanning where vehicles actually drive in each clip — a vertical line
+# must intersect their paths or nothing is ever counted. The dashboard
+# can still override per publish.
+DEFAULT_COUNT_LINES = {
+    "traffic-flow.mp4": "0.50,0,0.50,1",   # two-way traffic, center lane
+    "traffic-park.mp4": "0.90,0,0.90,1",   # cars stay right-of-center
+    "person-bicycle-car.mp4": "0.15,0,0.15,1",  # vehicles enter from left edge
+    "car-detection.mp4": "0.50,0,0.50,1",
+    "sample_traffic.mp4": "0.50,0,0.50,1", # synthetic — stream test only
+}
+
 _publish_proc: subprocess.Popen | None = None
 _pipeline_proc: subprocess.Popen | None = None
 _active_video: str | None = None
+# per-source publish session start — analytics are scoped to events
+# written at/after the latest publish, so re-publishing a video shows
+# fresh counts instead of accumulating forever
+_sessions: dict[str, datetime] = {}
 
 
 LOG_DIR = Path("/tmp/vehicle_logs")
@@ -101,10 +118,11 @@ def _start_pipeline(video_path: Path, count_line: str):
     _kill(_pipeline_proc)
     env = dict(os.environ)
     env.update({
-        "CONF_THRESHOLD": os.getenv("CONF_THRESHOLD", "0.25"),
+        "CONF_THRESHOLD": os.getenv("CONF_THRESHOLD", "0.20"),
         "COUNT_LINE": count_line or os.getenv("COUNT_LINE", "0.5,0,0.5,1"),
         "CROSS_DEBOUNCE_FRAMES": os.getenv("CROSS_DEBOUNCE_FRAMES", "120"),
-        "VEHICLE_CLASSES": os.getenv("VEHICLE_CLASSES", "2,3,5,7"),
+        # COCO ids: 1=bicycle 2=car 3=motorcycle 5=bus 7=truck
+        "VEHICLE_CLASSES": os.getenv("VEHICLE_CLASSES", "1,2,3,5,7"),
         "SOURCE_NAME": video_path.name,
     })
     _pipeline_proc = subprocess.Popen(
@@ -146,18 +164,30 @@ def health():
     return {"status": "ok", "total_events": total}
 
 
-def _where_source(cur, source: str | None):
-    """Append a source filter clause; returns params tuple."""
-    if source:
-        return " WHERE source = %s", (source,)
-    return "", ()
+def _where_source(source: str | None):
+    """WHERE clause scoping to a video AND its latest publish session.
+
+    Returns (clause, params). Events written before the most recent
+    /api/publish for that source are excluded — each publish is a fresh
+    counting session. Sources never published (or published before this
+    feature) fall back to all their events.
+    """
+    if not source:
+        return "", ()
+    clause = " WHERE source = %s"
+    params: list = [source]
+    start = _sessions.get(source)
+    if start is not None:
+        clause += " AND crossed_at >= %s"
+        params.append(start)
+    return clause, tuple(params)
 
 
 @app.get("/api/stats")
 def stats(source: str | None = Query(None)):
     """Headline metrics: totals, per-color and per-direction breakdowns.
     Pass ?source=<video> to scope analytics to one published video."""
-    clause, params = _where_source(None, source)
+    clause, params = _where_source(source)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
             f"""
@@ -201,7 +231,7 @@ def stats(source: str | None = Query(None)):
 @app.get("/api/events")
 def events(limit: int = Query(50, le=500), source: str | None = Query(None)):
     """Most recent crossing events, newest first."""
-    clause, params = _where_source(None, source)
+    clause, params = _where_source(source)
     params = params + (limit,)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
@@ -233,6 +263,10 @@ def hourly(hours: int = Query(24, le=24 * 30),
     if source:
         wh.append("source = %s")
         params.append(source)
+        start = _sessions.get(source)
+        if start is not None:
+            wh.append("crossed_at >= %s")
+            params.append(start)
     with db() as conn, conn.cursor() as cur:
         cur.execute(
             f"""
@@ -297,11 +331,13 @@ def publish(req: PublishRequest):
     if not video.is_file():
         return {"status": "error", "error": f"{name} not found in {VIDEOS_DIR}"}
 
+    count_line = (req.count_line or DEFAULT_COUNT_LINES.get(name)
+                  or os.getenv("COUNT_LINE", "0.5,0,0.5,1"))
     _start_publish(video)
-    _start_pipeline(video, req.count_line or "")
+    _start_pipeline(video, count_line)
     _active_video = name
-    return {"status": "publishing", "file": name,
-            "count_line": req.count_line or os.getenv("COUNT_LINE", "0.5,0,0.5,1")}
+    _sessions[name] = datetime.now(timezone.utc)
+    return {"status": "publishing", "file": name, "count_line": count_line}
 
 
 @app.post("/api/unpublish")
