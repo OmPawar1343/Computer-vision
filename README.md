@@ -190,9 +190,21 @@ vertical line → east/west, horizontal → north/south.
 ```bash
 curl -L -o assets/traffic-park.mp4 \
   https://samplelib.com/mp4/sample-15s-720p.mp4
-# cars detected at normalized x ≈ 0.57–0.97 -> use COUNT_LINE=0.92,0,0.92,1
+curl -L -o assets/traffic-flow.mp4 \
+  https://samplelib.com/mp4/sample-20s-720p.mp4
 python scripts/generate_sample_video.py --out assets/sample_traffic.mp4
 ```
+
+**Which test video for the demo?** Measured detection rates (frames
+containing vehicles / sampled):
+
+| Video | Vehicle frames | Recommended COUNT_LINE |
+|---|---|---|
+| `traffic-flow.mp4` | ~78% — dense traffic, cars+buses+trucks | `0.5,0,0.5,1` |
+| `traffic-park.mp4` | ~40% — sparse, right side of frame | `0.92,0,0.92,1` |
+| `person-bicycle-car.mp4` | ~10% — cars only briefly | `0.5,0,0.5,1` |
+| `car-detection.mp4` | ~2% — avoid | — |
+| `sample_traffic.mp4` | 0% (synthetic shapes aren't real cars) — stream test only | — |
 
 > RTSP note: OpenCV's RTSP client is fragile with MediaMTX (frame
 > discards under CPU load). For the CPU demo, feed the MP4 file directly
