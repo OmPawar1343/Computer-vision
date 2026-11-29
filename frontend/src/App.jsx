@@ -5,6 +5,7 @@ import Breakdown from "./components/Breakdown.jsx";
 import EventsTable from "./components/EventsTable.jsx";
 import HourlyChart from "./components/HourlyChart.jsx";
 import StreamPlayer from "./components/StreamPlayer.jsx";
+import SourcePanel from "./components/SourcePanel.jsx";
 
 const POLL_MS = 2000;
 
@@ -65,6 +66,7 @@ export default function App() {
 
       <main className="grid">
         <div className="left">
+          <SourcePanel onChanged={refresh} />
           <StreamPlayer />
           <HourlyChart series={hourly} />
         </div>

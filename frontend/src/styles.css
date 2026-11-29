@@ -64,6 +64,22 @@ header h1 { font-size: 24px; margin: 0; }
 }
 .player-badge.live { color: var(--green); }
 
+/* ---- source panel ---- */
+.source-row { display: flex; gap: 8px; margin: 8px 0; }
+.source-row select, .source-row input {
+  flex: 1; background: var(--panel-2); color: var(--text);
+  border: 1px solid #26314a; border-radius: 8px; padding: 8px 10px;
+  font-size: 13px;
+}
+.source-row button {
+  background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+  padding: 8px 14px; font-size: 13px; cursor: pointer; font-weight: 600;
+}
+.source-row button.danger { background: var(--red); }
+.source-row button:disabled { opacity: .5; cursor: default; }
+.source-msg { margin-top: 4px; }
+.source-hint { margin-top: 8px; font-size: 12px; }
+
 /* ---- breakdown bars ---- */
 .bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .bar-label { width: 90px; display: flex; align-items: center; gap: 6px; font-size: 13px; }

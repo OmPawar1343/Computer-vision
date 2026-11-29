@@ -81,8 +81,9 @@ def _direction_for(line, prev_side, cur_side, prev_xy, cur_xy):
     dy = cur_xy[1] - prev_xy[1]
     # Line direction vector
     lx, ly = line["x2"] - line["x1"], line["y2"] - line["y1"]
-    # If line is mostly vertical -> movement left/right => east/west
-    if abs(lx) >= abs(ly):
+    # A (mostly) vertical counting line is crossed horizontally =>
+    # east/west; a horizontal line => north/south.
+    if abs(ly) >= abs(lx):
         return "east" if dx > 0 else "west"
     return "south" if dy > 0 else "north"
 
@@ -163,7 +164,7 @@ class DbWriter(threading.Thread):
                     self._conn.close()
                 except Exception:  # noqa: BLE001
                     pass
-                self._conn = self._connect()
+                self._connect()
 
     def shutdown(self):
         self._stop.set()

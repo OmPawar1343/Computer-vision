@@ -23,3 +23,23 @@ export async function fetchStreamInfo() {
   if (!r.ok) throw new Error(`stream ${r.status}`);
   return r.json();
 }
+
+export async function fetchVideos() {
+  const r = await fetch("/api/videos");
+  if (!r.ok) throw new Error(`videos ${r.status}`);
+  return r.json();
+}
+
+export async function publishVideo(file, countLine = null) {
+  const r = await fetch("/api/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file, count_line: countLine }),
+  });
+  return r.json();
+}
+
+export async function unpublish() {
+  const r = await fetch("/api/unpublish", { method: "POST" });
+  return r.json();
+}

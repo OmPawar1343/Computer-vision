@@ -150,6 +150,57 @@ to Postgres in one place.
 
 ---
 
+## 3b. CPU fallback pipeline (no GPU required)
+
+`cpu_pipeline/` mirrors the DeepStream stages 1:1 using only CPU libs —
+useful for development, CI, or machines without an NVIDIA GPU:
+
+```
+RTSP/file ──▶ YOLOv8n (onnxruntime) ──▶ IoU tracker (IDs)
+          ──▶ HSV color classifier ──▶ line-cross counter
+          ──▶ same async Postgres writer ──▶ same dashboard
+```
+
+```bash
+pip install -r cpu_pipeline/requirements.txt
+python cpu_pipeline/pipeline_cpu.py \
+    --source ../assets/traffic-park.mp4 \
+    --skip 2 --input-size 640
+# add --show for an annotated preview window (q to quit)
+```
+
+| Flag / env | Default | Meaning |
+|---|---|---|
+| `--source` / `RTSP_URL` | `rtsp://localhost:8554/cam` | stream or file path |
+| `--skip N` | 1 | detect every N frames (CPU throughput) |
+| `--input-size` | 640 | model input (model is fixed 640×640) |
+| `CONF_THRESHOLD` | 0.35 | detector score cutoff |
+| `COUNT_LINE` | `0.5,0,0.5,1` | counting line, normalized `x1,y1,x2,y2` |
+| `VEHICLE_CLASSES` | `2,3,5,7` | COCO ids: car, motorcycle, bus, truck |
+| `CROSS_DEBOUNCE_FRAMES` | 15 | min frames between same-track crossings |
+
+**Placing the counting line:** the line must actually intersect vehicle
+paths. Trace detections first — e.g. run with `--show` and watch where
+cars drive, then set `COUNT_LINE` to a vertical (`x1=x2`) or horizontal
+(`y1=y2`) segment across that lane. Direction is derived automatically:
+vertical line → east/west, horizontal → north/south.
+
+**Test videos** (`assets/` is gitignored — re-download):
+
+```bash
+curl -L -o assets/traffic-park.mp4 \
+  https://samplelib.com/mp4/sample-15s-720p.mp4
+# cars detected at normalized x ≈ 0.57–0.97 -> use COUNT_LINE=0.92,0,0.92,1
+python scripts/generate_sample_video.py --out assets/sample_traffic.mp4
+```
+
+> RTSP note: OpenCV's RTSP client is fragile with MediaMTX (frame
+> discards under CPU load). For the CPU demo, feed the MP4 file directly
+> — the pipeline loops it automatically. RTSP consumption is handled by
+> the DeepStream path on GPU machines.
+
+---
+
 ## 4. Phase 3 — Persistence
 
 Schema is auto-loaded by the postgres container (`db/schema.sql`):

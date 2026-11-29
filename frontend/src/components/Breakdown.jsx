@@ -1,7 +1,7 @@
 const PALETTE = {
   red: "#e74c3c", blue: "#3498db", white: "#ecf0f1", black: "#2c3e50",
   silver: "#95a5a6", gray: "#7f8c8d", green: "#2ecc71", brown: "#a0522d",
-  yellow: "#f1c40f", unknown: "#bdc3c7",
+  yellow: "#f1c40f", purple: "#9b59b6", brown: "#a0522d", unknown: "#bdc3c7",
 };
 
 /** Horizontal bar breakdown — used for both color and direction stats. */

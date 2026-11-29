@@ -40,18 +40,19 @@ services:
   # optional `backend` service below.
   # ------------------------------------------------------------------
   backend:
-    image: python:3.11-slim
+    build: ./backend
     container_name: vehicle_backend
-    working_dir: /app
     volumes:
-      - ./backend:/app:ro
-    command: >
-      sh -c "pip install -q -r requirements.txt &&
-             uvicorn app:app --host 0.0.0.0 --port 8000"
+      - ./assets:/videos
+      - ./cpu_pipeline:/cpu_pipeline
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-vehicle}:${POSTGRES_PASSWORD:-vehicle}@postgres:5432/${POSTGRES_DB:-vehicle_analytics}
       HLS_URL: http://localhost:8888/cam/index.m3u8
       RTSP_URL: rtsp://localhost:8554/cam
+      RTSP_PUBLISH_URL: rtsp://mediamtx:8554/cam
+      VIDEOS_DIR: /videos
+      PIPELINE_DIR: /cpu_pipeline
+      MODEL_PATH: /cpu_pipeline/models/yolov8n.onnx
       POLL_INTERVAL_MS: 2000
     ports:
       - "8000:8000"
